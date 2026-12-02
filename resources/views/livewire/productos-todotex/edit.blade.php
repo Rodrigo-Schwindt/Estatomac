@@ -133,6 +133,29 @@
                     <p class="mt-1 text-xs text-slate-500">Pod&eacute;s editarlo manualmente.</p>
                 </div>
 
+                <div>
+                    <label for="modo_venta" class="block text-sm font-medium text-slate-700 mb-2">Modo de venta</label>
+                    <select name="modo_venta"
+                            id="modo_venta"
+                            class="w-full px-4 py-2 border border-slate-300 rounded-md bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-600">
+                        @foreach(\App\Models\ProductoTodotex::MODOS_VENTA as $valor => $etiqueta)
+                            <option value="{{ $valor }}" {{ ($producto->modo_venta ?? 'normal') === $valor ? 'selected' : '' }}>{{ $etiqueta }}</option>
+                        @endforeach
+                    </select>
+                    <p id="modo_venta-error" class="mt-1 text-sm text-red-600 hidden"></p>
+                    <p class="mt-1 text-xs text-slate-500">Define c&oacute;mo lo puede comprar el cliente. El bulto siempre multiplica el precio por "Bulto Cantidad".</p>
+                </div>
+
+                <script>
+                    // Al cambiar el texto de Bulto ("4 Cajas"), Bulto Cantidad toma ese número (4); sin número → 1.
+                    document.getElementById('bulto')?.addEventListener('input', function () {
+                        const match = this.value.match(/(\d+(?:[.,]\d+)?)/);
+                        const cantidad = match ? Math.max(1, Math.floor(parseFloat(match[1].replace(',', '.')))) : 1;
+                        const input = document.getElementById('bulto_cantidad');
+                        if (input) input.value = cantidad;
+                    });
+                </script>
+
 
                 <div>
                     <label for="precio_unitario" class="block text-sm font-medium text-slate-700 mb-2">Precio Unitario</label>
@@ -170,7 +193,7 @@
                             class="w-full px-4 py-2 border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-600">
                         <option value="">Todas las familias</option>
                         @foreach($familias as $familia)
-                            <option value="{{ $familia->id }}">{{ $familia->titulo }}</option>
+                            <option value="{{ $familia->id }}">{{ $familia->titulo }}{{ $familia->visible ? '' : ' (familia oculta)' }}</option>
                         @endforeach
                     </select>
 
@@ -205,9 +228,9 @@
                                        {{ $producto->categorias->contains($cat->id) ? 'checked' : '' }}
                                        class="w-4 h-4 text-blue-600 border-slate-300 rounded focus:ring-2 focus:ring-blue-600">
                                 <div>
-                                    <span class="text-sm text-slate-700 categoria-titulo block">{{ $cat->titulo }}</span>
+                                    <span class="text-sm text-slate-700 categoria-titulo block">{{ $cat->titulo }}@unless($cat->visible) <span class="text-xs font-medium text-amber-600">(categoría oculta)</span>@endunless</span>
                                     @if($cat->familia)
-                                        <span class="text-xs text-slate-400">{{ $cat->familia->titulo }}</span>
+                                        <span class="text-xs text-slate-400">{{ $cat->familia->titulo }}@unless($cat->familia->visible) <span class="font-medium text-amber-600">(familia oculta)</span>@endunless</span>
                                     @endif
                                     @if($cat->rubro)
                                         <span class="text-xs text-emerald-600 block">{{ $cat->rubro->titulo }}</span>

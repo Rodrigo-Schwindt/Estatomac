@@ -247,6 +247,8 @@ Route::prefix('admin/precios')->group(function () {
         Route::post('/', [FamiliaController::class, 'store'])->name('familias.store');
         Route::post('/banner-todos', [FamiliaController::class, 'uploadBannerTodos'])->name('familias.bannerTodos.upload');
         Route::delete('/banner-todos', [FamiliaController::class, 'deleteBannerTodos'])->name('familias.bannerTodos.delete');
+        Route::get('/{id}/orden', [FamiliaController::class, 'ordenProductos'])->name('familias.orden');
+        Route::post('/{id}/orden', [FamiliaController::class, 'guardarOrdenProductos'])->name('familias.guardarOrden');
         Route::get('/{id}/edit', [FamiliaController::class, 'edit'])->name('familias.edit');
         Route::post('/{id}', [FamiliaController::class, 'update'])->name('familias.update');
         Route::delete('/{id}/imagen', [FamiliaController::class, 'deleteImagen'])->name('familias.deleteImagen');

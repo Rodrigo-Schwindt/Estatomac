@@ -88,7 +88,24 @@ class ProductoTodotex extends Model
         'descuento',
         'bulto',
         'bulto_cantidad',
+        'modo_venta',
         'simbolo_id',
+    ];
+
+    /**
+     * Modos de venta (cómo puede comprar el cliente):
+     *  - normal:     la presentación suma de a "bulto_cantidad" y el bulto multiplica por "bulto_cantidad".
+     *  - caja:       la presentación suma de a 1 y el bulto multiplica por "bulto_cantidad".
+     *  - solo_bulto: no se vende por presentación; el bulto multiplica por "bulto_cantidad".
+     */
+    public const MODO_NORMAL     = 'normal';
+    public const MODO_CAJA       = 'caja';
+    public const MODO_SOLO_BULTO = 'solo_bulto';
+
+    public const MODOS_VENTA = [
+        self::MODO_NORMAL     => 'Normal (presentación de a bulto y por bulto)',
+        self::MODO_CAJA       => 'Caja (presentación de a 1 y por bulto)',
+        self::MODO_SOLO_BULTO => 'Solo por bulto',
     ];
 
     protected $casts = [
@@ -104,6 +121,82 @@ class ProductoTodotex extends Model
     ];
 
     protected static ?array $resolvedColorNames = null;
+
+    private static function limpiarPresentacion(?string $presentacion): string
+    {
+        return trim(html_entity_decode(strip_tags((string) $presentacion)));
+    }
+
+    /** Presentación "Termo de ..." → se vende solo por bulto. */
+    public static function esSoloPorBulto(?string $presentacion): bool
+    {
+        return (bool) preg_match('/^termos?\b/iu', self::limpiarPresentacion($presentacion));
+    }
+
+    /** Presentación que menciona caja/cajas ("Caja de ...", "4 cajas") → presentación de a 1. */
+    public static function esCaja(?string $presentacion): bool
+    {
+        return (bool) preg_match('/\bcajas?\b/iu', self::limpiarPresentacion($presentacion));
+    }
+
+    /**
+     * Modo de venta sugerido a partir de la presentación. Se usa como valor
+     * inicial al importar/crear; después lo define el admin.
+     */
+    public static function modoVentaSugerido(?string $presentacion): string
+    {
+        if (self::esSoloPorBulto($presentacion)) {
+            return self::MODO_SOLO_BULTO;
+        }
+
+        return self::esCaja($presentacion) ? self::MODO_CAJA : self::MODO_NORMAL;
+    }
+
+    /** El producto solo se puede comprar por bulto (no por presentación). */
+    public function soloPorBulto(): bool
+    {
+        return $this->modo_venta === self::MODO_SOLO_BULTO;
+    }
+
+    /** Cantidad de presentaciones de un bulto (multiplicador del precio). */
+    public function cantidadPorBulto(): int
+    {
+        return max(1, (int) ($this->bulto_cantidad ?? 1));
+    }
+
+    /** Cuántas presentaciones suma cada clic en el contador de presentación. */
+    public function pasoPresentacion(): int
+    {
+        return $this->modo_venta === self::MODO_CAJA ? 1 : $this->cantidadPorBulto();
+    }
+
+    /**
+     * Recalcula bulto_cantidad a partir del texto de `bulto` en todos los productos
+     * ("4 Cajas" → 4, "8" → 8, "Rollo"/vacío → 1). Devuelve cuántos cambiaron.
+     */
+    public static function recalcularBultoCantidades(): int
+    {
+        $cambios = [];
+
+        static::query()
+            ->select('id', 'bulto', 'bulto_cantidad')
+            ->orderBy('id')
+            ->each(function (self $p) use (&$cambios) {
+                $nuevo = self::deriveBultoCantidad($p->bulto);
+                if ((int) $p->bulto_cantidad !== $nuevo) {
+                    $cambios[$nuevo][] = $p->id;
+                }
+            }, 1000);
+
+        $total = 0;
+        foreach ($cambios as $cantidad => $ids) {
+            foreach (array_chunk($ids, 500) as $chunk) {
+                $total += static::query()->whereIn('id', $chunk)->update(['bulto_cantidad' => $cantidad]);
+            }
+        }
+
+        return $total;
+    }
 
     public static function normalizeBulto(?string $bulto): ?string
     {

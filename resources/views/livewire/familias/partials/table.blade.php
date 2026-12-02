@@ -32,6 +32,13 @@
 
         <td class="text-center">
             <div class="flex items-center justify-center gap-3">
+                <a href="{{ route('familias.orden', $familia->id) }}"
+                   title="Ordenar productos"
+                   class="text-slate-500 hover:text-violet-600 transition cursor-pointer">
+                    <svg class="w-[22px] h-[22px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h13M3 8h9m-9 4h9m5-4v12m0 0l-4-4m4 4l4-4"/>
+                    </svg>
+                </a>
                 <a href="{{ route('familias.edit', $familia->id) }}"
                    class="text-slate-500 hover:text-blue-600 transition cursor-pointer">
                     <svg class="w-[24px] h-[24px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">

@@ -221,19 +221,20 @@ class ProductosZona extends Component
     // ─── Contadores de presentaciones ─────────────────────────────────────────────
     public function incrementar($productoId): void
     {
-        $producto      = ProductoTodotex::select('id', 'bulto_cantidad')->find($productoId);
-        $bultoCantidad = $this->resolveBultoCantidad($producto);
+        $producto = ProductoTodotex::select('id', 'bulto_cantidad', 'modo_venta')->find($productoId);
+        if (!$producto || $producto->soloPorBulto()) return;
 
-        $this->cantidades[$productoId] = ($this->cantidades[$productoId] ?? 0) + $bultoCantidad;
+        $this->cantidades[$productoId] = ($this->cantidades[$productoId] ?? 0) + $producto->pasoPresentacion();
     }
 
     public function decrementar($productoId): void
     {
-        $producto      = ProductoTodotex::select('id', 'bulto_cantidad')->find($productoId);
-        $bultoCantidad = $this->resolveBultoCantidad($producto);
-        $actual        = $this->cantidades[$productoId] ?? 0;
+        $producto = ProductoTodotex::select('id', 'bulto_cantidad', 'modo_venta')->find($productoId);
+        if (!$producto) return;
 
-        $this->cantidades[$productoId] = max(0, $actual - $bultoCantidad);
+        $actual = $this->cantidades[$productoId] ?? 0;
+
+        $this->cantidades[$productoId] = max(0, $actual - $producto->pasoPresentacion());
     }
 
     public function incrementarBulto($productoId): void
@@ -377,7 +378,7 @@ class ProductosZona extends Component
         }
 
         $bultoCantidad        = $this->resolveBultoCantidad($producto);
-        $cantidadPresentacion = max(0, (int) ($this->cantidades[$productoId] ?? 0));
+        $cantidadPresentacion = $producto->soloPorBulto() ? 0 : max(0, (int) ($this->cantidades[$productoId] ?? 0));
         $cantidadBultos       = max(0, (int) ($this->cantidadesBultos[$productoId] ?? 0));
         $cantidadTotal        = $cantidadPresentacion + ($cantidadBultos * $bultoCantidad);
 
@@ -461,6 +462,14 @@ class ProductosZona extends Component
             })
             ->select('productos_todotex.*')
             ->orderByRaw("cp_ord.orden IS NULL, CAST(cp_ord.orden AS UNSIGNED), CAST(REPLACE(productos_todotex.codigo, ' ', '') AS UNSIGNED)");
+        } elseif ($this->familiaId) {
+            $familiaId = $this->familiaId;
+            $query->leftJoin('familia_producto_orden as fpo', function ($join) use ($familiaId) {
+                $join->on('fpo.producto_id', '=', 'productos_todotex.id')
+                     ->where('fpo.familia_id', '=', $familiaId);
+            })
+            ->select('productos_todotex.*')
+            ->orderByRaw("fpo.orden IS NULL, CAST(fpo.orden AS UNSIGNED), CAST(REPLACE(productos_todotex.codigo, ' ', '') AS UNSIGNED)");
         } else {
             $query->orderByRaw('orden IS NULL, CAST(orden AS UNSIGNED)');
         }

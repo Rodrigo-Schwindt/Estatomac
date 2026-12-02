@@ -4,7 +4,13 @@
       "Bash(php artisan:*)",
       "Bash(curl -s \"http://127.0.0.1:8000/api/erp/pedidos/00000003?format=xml\")",
       "Bash(curl -s \"http://127.0.0.1:8000/api/erp/pedidos?limit=1&format=xml\")",
-      "Bash(curl -s \"http://127.0.0.1:8000/api/erp/pedidos?limit=2&format=xml\")"
+      "Bash(curl -s \"http://127.0.0.1:8000/api/erp/pedidos?limit=2&format=xml\")",
+      "Bash(magick -version)",
+      "Bash(convert -version)",
+      "Bash(ffmpeg -version)",
+      "Bash(sed 's/.*\\\\.//')",
+      "Bash(awk '{printf \"%.1f MB  %s\\\\n\", $1/1048576, $2}')",
+      "Bash(\"C:/php-8.4.3/php.exe\" -d memory_limit=1536M -d max_execution_time=0 \"C:/Users/Nicolas osole/AppData/Local/Temp/claude/c--Users-Nicolas-osole-Desktop-todotex/b0619206-d95a-4abb-a497-fec229967fa6/scratchpad/comprimir.php\")"
     ]
   }
 }

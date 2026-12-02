@@ -15,6 +15,9 @@ class PedidoItem extends Model
         'codigo_producto',
         'nombre_producto',
         'cantidad',
+        'cantidad_presentacion',
+        'cantidad_bultos',
+        'presentaciones_por_bulto',
         'precio_unitario',
         'descuento_unitario',
         'descuento_base_porcentaje',
@@ -24,6 +27,9 @@ class PedidoItem extends Model
 
     protected $casts = [
         'cantidad' => 'integer',
+        'cantidad_presentacion' => 'integer',
+        'cantidad_bultos' => 'integer',
+        'presentaciones_por_bulto' => 'integer',
         'precio_unitario' => 'decimal:2',
         'descuento_unitario' => 'decimal:2',
         'descuento_base_porcentaje' => 'decimal:2',

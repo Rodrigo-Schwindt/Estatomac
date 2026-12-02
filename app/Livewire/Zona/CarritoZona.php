@@ -71,17 +71,18 @@ class CarritoZona extends Component
     private function findItem(int $carritoId): ?Carrito
     {
         $clienteId = $this->resolveClienteId();
-        $item = Carrito::with('productoTodotex:id,bulto_cantidad')->find($carritoId);
+        $item = Carrito::with('productoTodotex:id,bulto_cantidad,modo_venta')->find($carritoId);
         return ($item && $item->cliente_id === $clienteId) ? $item : null;
     }
 
     public function incrementar($carritoId): void
     {
         $item = $this->findItem($carritoId);
-        if (!$item) return;
+        if (!$item || $item->productoTodotex?->soloPorBulto()) return;
 
         $bultoCantidad = $this->resolveBultoCantidad($item);
-        $item->cantidad_presentacion = max(0, (int) ($item->cantidad_presentacion ?? $item->cantidad ?? 0)) + $bultoCantidad;
+        $paso          = $item->productoTodotex?->pasoPresentacion() ?? $bultoCantidad;
+        $item->cantidad_presentacion = max(0, (int) ($item->cantidad_presentacion ?? $item->cantidad ?? 0)) + $paso;
         $this->persistirItem($item, $bultoCantidad);
     }
 
@@ -91,10 +92,11 @@ class CarritoZona extends Component
         if (!$item) return;
 
         $bultoCantidad = $this->resolveBultoCantidad($item);
+        $paso          = $item->productoTodotex?->pasoPresentacion() ?? $bultoCantidad;
         $cantidadPresentacion = max(0, (int) ($item->cantidad_presentacion ?? $item->cantidad ?? 0));
 
         if ($cantidadPresentacion > 0) {
-            $item->cantidad_presentacion = max(0, $cantidadPresentacion - $bultoCantidad);
+            $item->cantidad_presentacion = max(0, $cantidadPresentacion - $paso);
             $this->persistirItem($item, $bultoCantidad);
         }
     }

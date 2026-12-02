@@ -67,6 +67,8 @@ class ErpZipImporter
             $this->importarListasPreciosImportes($files['ListasPreciosImportes']);
             $this->extraerBultosDeOtrosDatos($files['ListasPreciosOtrosDatos']);
             $this->sincronizarPreciosDeListaVigente();
+            // bulto_cantidad (multiplicador del precio por bulto) sale del texto de `bulto`.
+            $this->procesadas['BultoCantidadRecalculado'] = ProductoTodotex::recalcularBultoCantidades();
             // Aplicar mapeos: asignar familias/categorías B2B a productos según las reglas del admin.
             $this->aplicarMapeosACategorias();
         });
@@ -497,29 +499,23 @@ class ErpZipImporter
             // Ej: "1201 4121" (ERP) matchea con "12014121" (B2B cargado a mano).
             $codigoNormalizado = $this->normalizarCodigo($codigo);
 
-            // bulto_cantidad solo se actualiza si el ERP lo trae con un valor > 0.
-            // Si viene vacío o 0, dejamos lo que ya estaba en el B2B.
-            $paquetesPorBultos = $this->num('PaquetesPorBultos', $r);
-            $bultoCantidad = ($paquetesPorBultos !== null && $paquetesPorBultos > 0)
-                ? (int) $paquetesPorBultos
-                : null;
+            // bulto_cantidad ya NO se toma de PaquetesPorBultos (viene casi siempre en 1):
+            // se recalcula desde el texto de `bulto` al final del import
+            // (ver recalcularBultoCantidades()).
 
             // FKs del ERP a familia/subfamilia — las guardamos siempre para poder aplicar mapeos
             $familiasPkExterna    = $this->int('FamiliasPK', $r);
             $subfamiliasPkExterna = $this->int('SubfamiliasPK', $r);
 
             if (isset($existentes[$codigoNormalizado])) {
-                // Producto YA existe en el B2B → agregamos pk_externa, FKs ERP y bulto_cantidad.
-                // NO tocamos titulo, descripción, color, imágenes, categorización, NI el codigo.
+                // Producto YA existe en el B2B → agregamos pk_externa y FKs ERP.
+                // NO tocamos titulo, descripción, color, imágenes, categorización, modo de venta NI el codigo.
                 $update = [
                     'pk_externa'             => $pk,
                     'familias_pk_externa'    => $familiasPkExterna,
                     'subfamilias_pk_externa' => $subfamiliasPkExterna,
                     'updated_at'             => $now,
                 ];
-                if ($bultoCantidad !== null) {
-                    $update['bulto_cantidad'] = $bultoCantidad;
-                }
                 DB::table('productos_todotex')
                     ->where('id', $existentes[$codigoNormalizado])
                     ->update($update);
@@ -546,7 +542,8 @@ class ErpZipImporter
                     'precio_kg'              => 0,
                     'porcentaje_aumento'     => 0,
                     'descuento'              => 0,
-                    'bulto_cantidad'         => $bultoCantidad,
+                    'bulto_cantidad'         => 1,
+                    'modo_venta'             => ProductoTodotex::modoVentaSugerido($this->str('Presentacion', $r, 255)),
                     'created_at'             => $now,
                     'updated_at'             => $now,
                 ]);

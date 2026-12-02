@@ -56,6 +56,12 @@ class CarritoController extends Controller
             ->where('cliente_id', $clienteId)
             ->get();
 
+        // Recalcular la cantidad total con el "Bulto Cantidad" actual del producto
+        // (presentaciones + bultos × bulto_cantidad), igual que lo muestra el carrito.
+        foreach ($items as $item) {
+            $item->syncCantidadTotal();
+        }
+
         if ($items->isEmpty()) {
             return back()->with('toast', [
                 'message' => 'El carrito está vacío',
@@ -172,6 +178,10 @@ class CarritoController extends Controller
                     'codigo_producto' => $item->productoTodotex?->codigo ?? '-',
                     'nombre_producto' => $item->productoTodotex?->descripcion ?? $item->productoTodotex?->titulo ?? '-',
                     'cantidad'        => $item->cantidad,
+                    // Cómo se compró: cantidad = presentaciones sueltas + bultos × presentaciones por bulto
+                    'cantidad_presentacion'    => (int) $item->cantidad_presentacion,
+                    'cantidad_bultos'          => (int) $item->cantidad_bultos,
+                    'presentaciones_por_bulto' => $item->productoTodotex?->cantidadPorBulto() ?? 1,
                     'precio_unitario' => $precio,
                     'descuento_unitario' => $descMonto,
                     'descuento_base_porcentaje' => $descPct,

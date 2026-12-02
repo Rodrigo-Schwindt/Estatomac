@@ -133,8 +133,6 @@ class ProductosTodotexPage extends Component
             $query = ProductoTodotex::where('visible', true)
                 ->with(['gallery', 'categorias.familia', 'categorias.rubro']);
 
-            $filtroActivo = $this->categoriaId || $this->familiaId || $this->rubroId;
-
             if ($this->rubroId) {
                 // Orden específico del rubro
                 $rubroId = $this->rubroId;
@@ -153,9 +151,15 @@ class ProductosTodotexPage extends Component
                 })
                 ->select('productos_todotex.*')
                 ->orderByRaw("cp_ord.orden IS NULL, CAST(cp_ord.orden AS UNSIGNED), CAST(REPLACE(productos_todotex.codigo, ' ', '') AS UNSIGNED)");
-            } elseif ($filtroActivo) {
-                // Con filtro de familia: orden por código
-                $query->orderByRaw("CAST(REPLACE(codigo, ' ', '') AS UNSIGNED)");
+            } elseif ($this->familiaId) {
+                // Orden específico de la familia
+                $familiaId = $this->familiaId;
+                $query->leftJoin('familia_producto_orden as fpo', function ($join) use ($familiaId) {
+                    $join->on('fpo.producto_id', '=', 'productos_todotex.id')
+                         ->where('fpo.familia_id', '=', $familiaId);
+                })
+                ->select('productos_todotex.*')
+                ->orderByRaw("fpo.orden IS NULL, CAST(fpo.orden AS UNSIGNED), CAST(REPLACE(productos_todotex.codigo, ' ', '') AS UNSIGNED)");
             } else {
                 // Sin filtro: productos con orden primero, luego los sin orden
                 // agrupados por orden de familia

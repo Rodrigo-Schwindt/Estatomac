@@ -21,6 +21,9 @@ class ErpPedidoController extends Controller
     public const ESTADO_ENVIADO   = 1;
     public const ESTADO_ANULADO   = 2;
 
+    /** Zona horaria en la que se informan Fecha/Hora al ERP. */
+    private const ZONA_HORARIA = 'America/Argentina/Buenos_Aires';
+
     public function health(Request $request): JsonResponse|Response
     {
         return $this->respond($request, [
@@ -147,8 +150,11 @@ class ErpPedidoController extends Controller
     {
         $request->validate(['format' => 'nullable|in:json,xml']);
 
+        // Acepta el número con o sin ceros a la izquierda (NPNumero viaja sin ceros: 1 = 00000001).
+        $numeroNormalizado = str_pad(ltrim($numero, '0') ?: '0', 8, '0', STR_PAD_LEFT);
+
         $pedido = Pedido::with(['cliente.vendedor', 'vendedor', 'vendedorOperativo', 'items.producto'])
-            ->where('numero_pedido', $numero)
+            ->whereIn('numero_pedido', array_unique([$numero, $numeroNormalizado]))
             ->first();
 
         if (!$pedido) {
@@ -208,8 +214,11 @@ class ErpPedidoController extends Controller
             'NPCabeceraPK'          => (int) $p->id,
             'NPNumero'              => (int) ltrim($p->numero_pedido, '0') ?: 0,
             'NPEstado'              => $this->mapEstado($p),
-            'Fecha'                 => optional($p->fecha_compra)->toDateString(),
-            'Hora'                  => optional($p->created_at)->format('H:i'),
+            // La app guarda en UTC: Fecha y Hora se informan en hora de Argentina.
+            'Fecha'                 => $p->created_at
+                ? $p->created_at->copy()->timezone(self::ZONA_HORARIA)->toDateString()
+                : optional($p->fecha_compra)->toDateString(),
+            'Hora'                  => optional($p->created_at)->copy()?->timezone(self::ZONA_HORARIA)->format('H:i'),
             // Todas las *PK son SIEMPRE ints (o null si no hay match con el ERP).
             // Nunca se manda el nombre/descripción — eso rompe el contrato del ERP.
             'ClientesPK'            => $this->pkInt($cliente?->pk_externa),
@@ -262,14 +271,59 @@ class ErpPedidoController extends Controller
             'NPCabeceraPK'       => (int) $p->id,
             // ProductosPK siempre es int del ERP (o null si el producto no está vinculado)
             'ProductosPK'        => $this->pkInt($producto?->pk_externa),
+            // Código del producto (informativo): el guardado al confirmar el pedido, o el actual del producto.
+            'CodigoProducto'     => $this->codigoProducto($item, $producto),
             'Cantidad'           => $this->money($item->cantidad),
-            'Importe'            => $this->money($item->subtotal),
+            // Importe de 1 presentación y del ítem completo (con descuentos, sin IVA).
+            'ImporteUnitario'    => $this->money((int) $item->cantidad > 0 ? (float) $item->subtotal / (int) $item->cantidad : 0),
+            'ImporteTotal'       => $this->money($item->subtotal),
             'DescuentoProducto'  => $this->money($item->descuento_base_porcentaje),
             'Descuento'          => $this->money($item->descuento_personalizado_porcentaje),
             'Observaciones'      => '',
             'IVA1'               => $this->money($item->subtotal * ($p->porcentaje_iva / 100)),
             'IVA2'               => 0.00,
             'IVA3'               => 0.00,
+        ] + $this->serializeBultos($item, $producto);
+    }
+
+    /**
+     * Datos adicionales de bulto (no reemplazan a Cantidad/Importe):
+     *  - UnidadCompra: BULTO, PRESENTACION o MIXTO (bultos + presentaciones sueltas).
+     *  - CantidadBultos / CantidadPresentaciones: cómo se compró.
+     *    Cantidad = CantidadPresentaciones + CantidadBultos × PresentacionesPorBulto.
+     *  - PrecioPresentacion / PrecioBulto: precio de 1 presentación / 1 bulto, con descuentos, sin IVA.
+     * Pedidos anteriores a este cambio se informan como PRESENTACION.
+     */
+    private function serializeBultos($item, $producto): array
+    {
+        $cantidad = (int) $item->cantidad;
+        $porBulto = max(1, (int) ($item->presentaciones_por_bulto ?? $producto?->cantidadPorBulto() ?? 1));
+
+        if ($item->cantidad_presentacion === null && $item->cantidad_bultos === null) {
+            $sueltas = $cantidad;
+            $bultos  = 0;
+        } else {
+            $sueltas = (int) $item->cantidad_presentacion;
+            $bultos  = (int) $item->cantidad_bultos;
+        }
+
+        $unidadCompra = match (true) {
+            $bultos > 0 && $sueltas > 0 => 'MIXTO',
+            $bultos > 0                 => 'BULTO',
+            default                     => 'PRESENTACION',
+        };
+
+        $precioPresentacionNeto = $cantidad > 0
+            ? (float) $item->subtotal / $cantidad
+            : (float) $item->precio_unitario - (float) $item->descuento_unitario;
+
+        return [
+            'UnidadCompra'           => $unidadCompra,
+            'CantidadBultos'         => $bultos,
+            'PresentacionesPorBulto' => $porBulto,
+            'CantidadPresentaciones' => $sueltas,
+            'PrecioPresentacion'     => $this->money($precioPresentacionNeto),
+            'PrecioBulto'            => $this->money($precioPresentacionNeto * $porBulto),
         ];
     }
 
@@ -277,6 +331,16 @@ class ErpPedidoController extends Controller
      * Asegura que las *PK siempre sean int o null — nunca un string descriptivo.
      * Garantiza el contrato: "si hay match con el ERP, mando su PK; si no, mando null".
      */
+    private function codigoProducto($item, $producto): string
+    {
+        $codigo = trim((string) ($item->codigo_producto ?? ''));
+        if ($codigo === '' || $codigo === '-') {
+            $codigo = trim((string) ($producto?->codigo ?? ''));
+        }
+
+        return $codigo;
+    }
+
     private function pkInt($value): ?int
     {
         if ($value === null || $value === '') {

@@ -110,7 +110,8 @@
                 </div>
             </aside>
 
-            <div class="flex-1 min-w-0 max-[1199px]:w-full todotex-appear tdx-products-area"
+            <div id="tdx-products-start"
+                 class="flex-1 min-w-0 max-[1199px]:w-full todotex-appear tdx-products-area"
                  wire:loading.class="tdx-products-fading"
                  wire:target="seleccionarFamilia,seleccionarCategoria,seleccionarRubro,search">
 
@@ -372,7 +373,13 @@
                         @foreach($productos as $p)
                             @php
                                 $portada = $p->gallery->firstWhere('portada', true) ?? $p->gallery->first();
-                                $familia = $p->categorias->first()?->familia;
+                                if ($familiaId) {
+                                    $familia = $familias->firstWhere('id', $familiaId);
+                                } elseif ($categoriaId) {
+                                    $familia = $p->categorias->firstWhere('id', $categoriaId)?->familia;
+                                } else {
+                                    $familia = $p->categorias->first()?->familia;
+                                }
                             @endphp
                             <button wire:click="verProducto({{ $p->id }})"
                                     class="bg-white rounded-[4px] max-[1199px]:rounded-[8px] border border-[#EAEAEA] min-h-[400px] max-[639px]:min-h-0 overflow-hidden hover:shadow-md transition-shadow duration-200 flex flex-col text-left cursor-pointer w-full">
@@ -424,7 +431,7 @@
                                         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
                                     </span>
                                 @else
-                                    <button wire:click="previousPage" class="tdx-btn tdx-btn-nav" aria-label="Anterior">
+                                    <button wire:click="previousPage" x-on:click="window.__tdxScrollPending = true" class="tdx-btn tdx-btn-nav" aria-label="Anterior">
                                         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
                                     </button>
                                 @endif
@@ -446,12 +453,12 @@
                                     @if($page === $currentPage)
                                         <span class="tdx-btn tdx-btn-active" aria-current="page">{{ $page }}</span>
                                     @else
-                                        <button wire:click="gotoPage({{ $page }})" class="tdx-btn tdx-btn-num">{{ $page }}</button>
+                                        <button wire:click="gotoPage({{ $page }})" x-on:click="window.__tdxScrollPending = true" class="tdx-btn tdx-btn-num">{{ $page }}</button>
                                     @endif
                                 @endforeach
 
                                 @if($productos->hasMorePages())
-                                    <button wire:click="nextPage" class="tdx-btn tdx-btn-nav" aria-label="Siguiente">
+                                    <button wire:click="nextPage" x-on:click="window.__tdxScrollPending = true" class="tdx-btn tdx-btn-nav" aria-label="Siguiente">
                                         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
                                     </button>
                                 @else
@@ -799,4 +806,21 @@
     </style>
 
     @include('partials.todotex-edge-backgrounds')
+
+    <script>
+        window.__tdxScrollPending = false;
+
+        document.addEventListener('livewire:initialized', function () {
+            Livewire.hook('commit', function ({ succeed }) {
+                succeed(function () {
+                    if (!window.__tdxScrollPending) return;
+                    window.__tdxScrollPending = false;
+                    const el = document.getElementById('tdx-products-start');
+                    if (!el) return;
+                    const top = el.getBoundingClientRect().top + window.scrollY - 24;
+                    window.scrollTo({ top: top, behavior: 'smooth' });
+                });
+            });
+        });
+    </script>
 </div>

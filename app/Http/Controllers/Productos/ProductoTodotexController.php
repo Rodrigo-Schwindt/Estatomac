@@ -147,6 +147,7 @@ class ProductoTodotexController extends Controller
             'descuento' => 'nullable|numeric|min:0',
             'bulto' => 'nullable|string|max:100',
             'bulto_cantidad' => 'nullable|integer|min:1',
+            'modo_venta' => 'nullable|in:normal,caja,solo_bulto',
             'categorias' => 'nullable|array',
             'categorias.*' => 'exists:categorias_todotex,id',
             'images' => 'nullable|array',
@@ -159,7 +160,7 @@ class ProductoTodotexController extends Controller
         $bulto = ProductoTodotex::normalizeBulto($request->bulto);
         $bultoCantidad = $request->filled('bulto_cantidad')
             ? max(1, (int) $request->bulto_cantidad)
-            : ($bulto !== null ? ProductoTodotex::deriveBultoCantidad($bulto) : null);
+            : ProductoTodotex::deriveBultoCantidad($bulto);
         $colorData = $this->resolveColorData(
             $request->input('color_todotex_id'),
             $request->codigo
@@ -183,6 +184,7 @@ class ProductoTodotexController extends Controller
             'descuento' => $request->descuento,
             'bulto' => $bulto,
             'bulto_cantidad' => $bultoCantidad,
+            'modo_venta' => $request->input('modo_venta') ?: ProductoTodotex::modoVentaSugerido($request->presentacion),
         ]);
 
         if ($request->has('categorias')) {
@@ -244,6 +246,7 @@ class ProductoTodotexController extends Controller
             'descuento' => 'nullable|numeric|min:0',
             'bulto' => 'nullable|string|max:100',
             'bulto_cantidad' => 'nullable|integer|min:1',
+            'modo_venta' => 'nullable|in:normal,caja,solo_bulto',
             'categorias' => 'nullable|array',
             'categorias.*' => 'exists:categorias_todotex,id',
             'images' => 'nullable|array',
@@ -255,9 +258,11 @@ class ProductoTodotexController extends Controller
         $titulo = strip_tags($request->descripcion ?? '');
         $titulo = mb_substr($titulo, 0, 255) ?: null;
         $bulto = ProductoTodotex::normalizeBulto($request->bulto);
-        $bultoCantidad = $request->filled('bulto_cantidad')
+        // Si cambió el texto de Bulto, la cantidad se recalcula desde ese texto ("4 Cajas" → 4).
+        $bultoCambio = $bulto !== ProductoTodotex::normalizeBulto($producto->bulto);
+        $bultoCantidad = (!$bultoCambio && $request->filled('bulto_cantidad'))
             ? max(1, (int) $request->bulto_cantidad)
-            : ($bulto !== null ? ProductoTodotex::deriveBultoCantidad($bulto) : null);
+            : ProductoTodotex::deriveBultoCantidad($bulto);
         $colorData = $this->resolveColorData(
             $request->input('color_todotex_id'),
             $request->codigo
@@ -281,6 +286,7 @@ class ProductoTodotexController extends Controller
             'descuento' => $request->descuento,
             'bulto' => $bulto,
             'bulto_cantidad' => $bultoCantidad,
+            'modo_venta' => $request->input('modo_venta') ?: $producto->modo_venta,
         ]);
 
         $producto->categorias()->sync($request->input('categorias', []));

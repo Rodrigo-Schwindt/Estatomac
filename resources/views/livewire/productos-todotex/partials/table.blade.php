@@ -38,6 +38,11 @@
             @if($producto->bulto)
                 <p class="text-xs text-slate-500 mt-0.5">Bulto: {{ $producto->bulto }}</p>
             @endif
+            @if($producto->modo_venta === \App\Models\ProductoTodotex::MODO_SOLO_BULTO)
+                <span class="inline-block mt-1 px-1.5 py-0.5 rounded text-[11px] font-medium bg-amber-100 text-amber-700">Solo por bulto</span>
+            @elseif($producto->modo_venta === \App\Models\ProductoTodotex::MODO_CAJA)
+                <span class="inline-block mt-1 px-1.5 py-0.5 rounded text-[11px] font-medium bg-sky-100 text-sky-700">Caja: presentaci&oacute;n de a 1</span>
+            @endif
         </div>
     </td>
     <td class="px-4 py-3">

@@ -164,6 +164,53 @@ class FamiliaController extends Controller
         ]);
     }
 
+    public function ordenProductos(Request $request, $id)
+    {
+        $familia = Familia::findOrFail($id);
+        $search = $request->get('search', '');
+
+        $query = \App\Models\ProductoTodotex::query()
+            ->whereHas('categorias', fn($q) => $q->where('familia_id', $id)->where('visible', true))
+            ->leftJoin('familia_producto_orden as fpo', function ($join) use ($id) {
+                $join->on('fpo.producto_id', '=', 'productos_todotex.id')
+                     ->where('fpo.familia_id', '=', $id);
+            })
+            ->select('productos_todotex.*', 'fpo.orden as familia_orden')
+            ->orderByRaw("fpo.orden IS NULL, CAST(fpo.orden AS UNSIGNED), CAST(REPLACE(productos_todotex.codigo, ' ', '') AS UNSIGNED)");
+
+        if ($search) {
+            $query->where(function ($q) use ($search) {
+                $q->where('productos_todotex.titulo', 'like', "%{$search}%")
+                  ->orWhere('productos_todotex.codigo', 'like', "%{$search}%");
+            });
+        }
+
+        $productos = $query->paginate(50)->withQueryString();
+
+        return view('livewire.familias.orden', compact('familia', 'productos', 'search'));
+    }
+
+    public function guardarOrdenProductos(Request $request, $id)
+    {
+        Familia::findOrFail($id);
+
+        foreach ($request->input('ordenes', []) as $productoId => $orden) {
+            if ($orden !== null && $orden !== '') {
+                DB::table('familia_producto_orden')->updateOrInsert(
+                    ['familia_id' => $id, 'producto_id' => (int) $productoId],
+                    ['orden' => (int) $orden]
+                );
+            } else {
+                DB::table('familia_producto_orden')
+                    ->where('familia_id', $id)
+                    ->where('producto_id', (int) $productoId)
+                    ->delete();
+            }
+        }
+
+        return response()->json(['success' => true, 'message' => 'Orden guardado correctamente.']);
+    }
+
     public function uploadBannerTodos(Request $request)
     {
         $request->validate(['imagen' => 'required|image|mimes:jpeg,png,jpg,gif,webp|max:3072']);

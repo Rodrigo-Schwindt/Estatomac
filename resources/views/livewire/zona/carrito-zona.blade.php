@@ -99,6 +99,7 @@ x-transition:enter-end="opacity-100 transform translate-y-0">
                             $bultoCantidad       = max(1, intval($item->productoTodotex?->bulto_cantidad ?? 1));
                             $cantidadPresentacion = max(0, intval($item->cantidad_presentacion ?? $item->cantidad ?? 0));
                             $cantidadBultos      = max(0, intval($item->cantidad_bultos ?? 0));
+                            $soloPorBulto        = (bool) $item->productoTodotex?->soloPorBulto();
                             $cantidadTotal       = $cantidadPresentacion + ($cantidadBultos * $bultoCantidad);
                             $subtotal            = $precioDesc * $cantidadTotal;
                         @endphp
@@ -187,6 +188,9 @@ x-transition:enter-end="opacity-100 transform translate-y-0">
 
                             {{-- Cant. x Presentacion (contador) --}}
                             <td class="px-1 py-2 text-center">
+                                @if($soloPorBulto && $cantidadPresentacion === 0)
+                                    <span class="font-inter text-[11px] leading-tight text-[#777] block" title="Este producto solo se vende por bulto">Solo x<br>bulto</span>
+                                @else
                                 <div class="inline-flex items-center border border-[#E8E8E8] rounded-[4px] h-[44px] w-[64px] bg-white">
                                     <button type="button"
                                             wire:click="decrementar({{ $item->id }})"
@@ -196,12 +200,17 @@ x-transition:enter-end="opacity-100 transform translate-y-0">
                                     <span class="font-inter text-[16px] font-medium text-[#1a1a1a] w-6 text-center tabular-nums">
                                         {{ $cantidadPresentacion }}
                                     </span>
+                                    @unless($soloPorBulto)
                                     <button type="button"
                                             wire:click="incrementar({{ $item->id }})"
                                             class="text-[#111] font-inter text-[18px] font-normal leading-none w-5 flex items-center justify-center hover:text-black select-none">
                                         +
                                     </button>
+                                    @else
+                                    <span class="w-5"></span>
+                                    @endunless
                                 </div>
+                                @endif
                             </td>
 
                             {{-- Cantidad x Bulto --}}

@@ -118,11 +118,18 @@ class B2BPasswordController extends Controller
 
     public function showInicialForm(Request $request)
     {
-        $tipo   = $request->query('tipo');
-        $codigo = $request->query('codigo');
+        $tipo   = (string) $request->query('tipo', '');
+        $codigo = trim((string) $request->query('codigo', ''));
 
-        $user = $this->findByCodigo($tipo, $codigo);
-        abort_unless($user && empty($user->password), 404);
+        // Si entran directo (sin datos del login) o ya no corresponde contraseña inicial,
+        // los mandamos al login en vez de dar error.
+        $user = (in_array($tipo, ['cliente', 'vendedor'], true) && $codigo !== '')
+            ? $this->findByCodigo($tipo, $codigo)
+            : null;
+
+        if (!$user || !empty($user->password)) {
+            return redirect()->route('cliente.login');
+        }
 
         return view('auth.password-inicial', [
             'tipo'   => $tipo,

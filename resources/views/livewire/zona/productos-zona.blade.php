@@ -501,7 +501,8 @@
                                 $bultoRaw      = trim((string) ($producto->bulto ?? ''));
                                 $bulto         = $bultoRaw !== '' ? $bultoRaw : '1';
                                 $bultoCantidad = max(1, intval($producto->bulto_cantidad ?? 1));
-                                $cant          = $cantidades[$producto->id] ?? 0;
+                                $soloPorBulto  = $producto->soloPorBulto();
+                                $cant          = $soloPorBulto ? 0 : ($cantidades[$producto->id] ?? 0);
                                 $cantBultos    = $cantidadesBultos[$producto->id] ?? 0;
                                 $totalUnits    = $cant + ($cantBultos * $bultoCantidad);
                                 $subtotal      = $totalUnits * $precioDesc;
@@ -602,6 +603,9 @@
 
                                 {{-- Cant. x Presentación (contador) --}}
                                 <td class="px-1 py-2 text-center">
+                                    @if($soloPorBulto)
+                                        <span class="font-inter text-[11px] leading-tight text-[#777] block" title="Este producto solo se vende por bulto">Solo x<br>bulto</span>
+                                    @else
                                     <div class="inline-flex items-center  border border-[#E8E8E8] rounded-[4px] h-[44px] w-[64px]  bg-white">
                                         <button type="button"
                                                 wire:click="decrementar({{ $producto->id }})"
@@ -617,6 +621,7 @@
                                             +
                                         </button>
                                     </div>
+                                    @endif
                                 </td>
 
                                 {{-- Cant. x Bultos --}}
